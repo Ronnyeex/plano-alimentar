@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Meu Plano Alimentar</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f172a">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%230f172a'/%3E%3Ccircle cx='256' cy='256' r='150' fill='%2322c55e'/%3E%3Cpath d='M180 262l55 55 100-120' fill='none' stroke='white' stroke-width='38' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#0b1120;--card:#162033;--card2:#1e2b44;--txt:#e5e9f0;--mut:#8b97ad;--ok:#22c55e;--acc:#38bdf8;--warn:#f59e0b;--bd:#26344f}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:env(safe-area-inset-top) 0 calc(76px + env(safe-area-inset-bottom))}
+header{padding:16px 16px 8px;position:sticky;top:0;background:var(--bg);z-index:5}
+h1{font-size:1.25rem;margin:0 0 10px}
+.btn{background:var(--card2);color:var(--txt);border:1px solid var(--bd);border-radius:12px;padding:10px 14px;font:inherit;cursor:pointer}
+.btn.pri{background:var(--acc);color:#04202e;border:0;font-weight:700}
+.btn.on{background:#14351f;border-color:var(--ok);color:var(--ok)}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.bar{height:10px;background:var(--card);border-radius:99px;overflow:hidden;margin:10px 0 4px}
+.bar i{display:block;height:100%;width:0;background:var(--ok);transition:width .3s}
+.small{color:var(--mut);font-size:.85rem}
+main{padding:0 16px}
+.tab{display:none}.tab.on{display:block}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:14px;margin:12px 0}
+.card.done{border-color:var(--ok)}
+.card.off{opacity:.45}
+.card h2{font-size:1.05rem;margin:0}
+input[type=time]{background:var(--card2);color:var(--txt);border:1px solid var(--bd);border-radius:10px;padding:6px 8px;font:inherit;color-scheme:dark}
+.item{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--bd);align-items:flex-start}
+.item input{width:22px;height:22px;accent-color:var(--ok);flex:none;margin-top:1px}
+.item.c span{text-decoration:line-through;color:var(--mut)}
+.item b{color:var(--acc)}
+.sw{position:relative;width:48px;height:28px;flex:none}
+.sw input{opacity:0;width:100%;height:100%;position:absolute;margin:0;z-index:2}
+.sw u{position:absolute;inset:0;background:#3b475f;border-radius:99px;transition:.2s}
+.sw u:after{content:"";position:absolute;width:22px;height:22px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+.sw input:checked+u{background:var(--ok)}.sw input:checked+u:after{left:23px}
+.next{background:linear-gradient(135deg,#12304a,#162033);border:1px solid var(--acc);border-radius:16px;padding:14px;margin:8px 0}
+.next .t{font-size:2rem;font-weight:800;font-variant-numeric:tabular-nums}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--bd);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border:0;color:var(--mut);padding:12px 4px;font:inherit;font-size:.8rem;cursor:pointer}
+nav button.on{color:var(--acc);font-weight:700}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+td,th{padding:8px 6px;border-top:1px solid var(--bd);text-align:left;vertical-align:top}
+th{color:var(--acc)}
+#toast{position:fixed;left:12px;right:12px;top:calc(12px + env(safe-area-inset-top));background:var(--warn);color:#201400;padding:14px;border-radius:14px;font-weight:700;display:none;z-index:20}
+.free{display:flex;gap:10px;align-items:center}
+.free input{width:24px;height:24px;accent-color:var(--warn)}
+</style>
+</head>
+<body>
+<div id="toast"></div>
+<header>
+  <h1>🥗 Meu Plano Alimentar</h1>
+  <div class="row">
+    <button class="btn pri" id="btnNotif">🔔 Ativar Notificações</button>
+    <button class="btn" id="btnReset">↺ Resetar dia</button>
+  </div>
+  <div class="bar"><i id="barFill"></i></div>
+  <div class="small" id="progTxt">0/4 refeições</div>
+</header>
+
+<main>
+  <section class="tab on" id="tab-hoje">
+    <div class="next"><div class="small" id="nextLbl">Próxima refeição</div><div class="t" id="nextTime">--:--:--</div></div>
+    <div id="meals"></div>
+    <div class="card">
+      <h2>🎉 Refeição livre da semana</h2>
+      <label class="free" style="margin-top:8px"><input type="checkbox" id="freeChk"><span id="freeTxt">Usei minha refeição livre desta semana</span></label>
+      <div class="small" style="margin-top:6px">Reinicia automaticamente toda segunda-feira.</div>
+    </div>
+  </section>
+
+  <section class="tab" id="tab-gel">
+    <div class="card">
+      <h2>🧊 Modo Geladeira Vazia</h2>
+      <p class="small">Quando não der tempo de nada elaborado:</p>
+      <div class="item"><span>3 ovos</span></div>
+      <div class="item"><span>2 conchas de feijão</span></div>
+      <div class="item"><span>5 col. sopa de arroz</span></div>
+      <div class="item"><span>200ml de iogurte com aveia</span></div>
+      <p><b style="color:var(--ok)">≈ 36 g de proteína</b></p>
+    </div>
+  </section>
+
+  <section class="tab" id="tab-sub">
+    <div class="card">
+      <h2>🔄 Lista de Substituição</h2>
+      <p class="small">Cada item = 1 porção. Troque só dentro do mesmo grupo.</p>
+      <table>
+        <tr><th>Grupo</th><th>1 porção equivale a</th></tr>
+        <tr><td>Vegetais A<br><span class="small">à vontade</span></td><td>Brócolis, cebola, couve-flor, pepino, pimentão, repolho, tomate, palmito · Folhas: acelga, agrião, alface, couve, espinafre, rúcula</td></tr>
+        <tr><td>Vegetais B<br><span class="small">4 col. sopa</span></td><td>Abóbora moranga, abobrinha, beterraba, berinjela, cenoura, chuchu, quiabo, vagem</td></tr>
+        <tr><td>Vegetais C</td><td>Batata cozida 120g · batata baroa 100g · purê 90g · mandioca cozida 100g · inhame 100g · milho verde 120g</td></tr>
+        <tr><td>Frutas</td><td>Banana 80g · maçã 100g · laranja 170g · mamão papaia 100g (½) · morango 150g · kiwi 1 un. · uva 100g · manga 100g · melancia 150g · abacaxi 100g · pera 100g · tangerina 125g · goiaba 100g</td></tr>
+        <tr><td>Leite/Queijo</td><td>Leite integral 150ml · desnatado 250ml · iogurte integral 150ml · iogurte desnatado 250ml · minas 20g · mussarela 30g · ricota 50g · cottage 35g · parmesão 15g</td></tr>
+        <tr><td>Proteínas</td><td>Bife de boi 80g · carne moída 75g · filé de frango 100g · coxa 100g · sobrecoxa 95g · merluza 150g · salmão 65g · atum (água) 70g · sardinha 75g · ovo 60g (1 un.)</td></tr>
+        <tr><td>Carboidratos 1</td><td>Arroz 60g (2 col. sopa) · macarrão cozido 120g · nhoque 90g · angu 100g · farofa 30g · farinha de mandioca 30g</td></tr>
+        <tr><td>Carboidratos 2</td><td>Pão de forma 50g (2 fatias) · pão francês 1 un. · pão sírio 1 un. · pão de centeio 60g (2 fatias) · torradas 45g · aveia/cereais integrais 45g (3 col. sopa)</td></tr>
+        <tr><td>Leguminosas</td><td>Feijão 140g (1 concha média) · grão-de-bico 90g · lentilha 100g · ervilha 90g · soja cozida 80g</td></tr>
+        <tr><td>Gorduras</td><td>Azeite 10g (1 col. sopa) · manteiga 12g · azeitonas 80g (20 un.)</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h2>📌 Orientações da nutricionista</h2>
+      <div class="item"><span>Comece o dia com um copo d'água e tenha uma garrafa sempre com você.</span></div>
+      <div class="item"><span>Respeite os horários e não pule refeições.</span></div>
+      <div class="item"><span>Sente-se para comer, mastigue bem e evite TV nas refeições.</span></div>
+      <div class="item"><span>Prefira grelhados, assados ou air fryer. Não leve o azeite ao fogo.</span></div>
+      <div class="item"><span>Evite embutidos (presunto, peito de peru, salsicha, bacon, nuggets, hambúrguer).</span></div>
+      <div class="item"><span>Evite caldos em cubo e temperos prontos; use alho, cebola e ervas.</span></div>
+      <div class="item"><span>Evite refrigerantes (inclusive light/zero); prefira suco natural ou água com gás.</span></div>
+      <div class="item"><span>Doce: fruta cítrica ou ameixa seca; chocolate acima de 60% cacau 1x por semana.</span></div>
+      <div class="item"><span><b>Mix de sementes:</b> abóbora/girassol + chia/gergelim, triture e leve ao fogo baixo por 4 min com cúrcuma/orégano/salsinha/alho. Use 8-10g nas grandes refeições.</span></div>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button class="on" data-tab="hoje">📋 Hoje</button>
+  <button data-tab="gel">🧊 Geladeira</button>
+  <button data-tab="sub">🔄 Trocas</button>
+</nav>
+
+<script>
+const MEALS=[
+{id:'cafe',nome:'Café da Manhã',ic:'☕',def:'09:00',sw:true,it:[
+ ['Opção I','2 fatias pão integral + 2 ovos mexidos + 1 xícara café SEM açúcar + ½ mamão papaia com aveia',1],
+ ['Opção II','2 fatias pão integral com atum + 1 xícara café SEM açúcar + 1 fruta à sua escolha',1],
+ ['Opção III','Crepioca (20g aveia + 2 ovos, tempero a gosto) com recheio de queijo minas 30g + bebida a gosto SEM açúcar',1]]},
+{id:'almoco',nome:'Almoço',ic:'🍛',def:'12:30',it:[
+ ['Salada à vontade','Pelo menos 3 opções (tomate/alface/cenoura/agrião); pouco sal, azeite extra virgem e limão + 8-10g de mix de sementes'],
+ ['Legumes cozidos/vapor','1 colher de servir cheia (abóbora moranga/chuchu/batata inglesa)'],
+ ['Carne magra (150g)','Filé de frango 150g · coxa/sobrecoxa 180g · patinho moído 190g · lombo 150g · filé de tilápia 200g · salmão 180g (≈45g de proteína). Cozida, assada ou grelhada'],
+ ['Arroz','5 col. sopa, comum ou integral'],
+ ['Feijão','1 concha grande']]},
+{id:'lanche',nome:'Lanche da Tarde',ic:'🍎',def:'16:00',it:[
+ ['Opção I','YoPRO / Natural Whey + 1 fruta à sua escolha',1],
+ ['Opção II','Iogurte natural com aveia + 1 fruta à sua escolha',1]]},
+{id:'pre',nome:'Pré-Treino',ic:'💪',def:'18:50',it:[
+ ['Whey','25g de Whey Protein diluído em 200 ml de água']]},
+{id:'jantar',nome:'Jantar',ic:'🌙',def:'20:30',it:[
+ ['Opção I','Legumes cozidos/grelhados 2 col. servir cheias + grelhado magro 150g (frango) + salada crua à vontade',1],
+ ['Opção II','Omelete (3 ovos, frango desfiado, tomate, 1 col. sopa aveia, pimentão, cebola) + salada à vontade',1],
+ ['Opção III','Purê de batata 2 col. servir + carne magra 150g',1],
+ ['Opção IV','Arroz branco 5 col. sopa + patinho moído 150g + salada à vontade',1]]},
+{id:'sup',nome:'Suplementos',ic:'💊',sup:true,it:[
+ ['Vitamina D','4.000 UI/dia, após o café da manhã'],
+ ['Creatina','5g após o café da manhã'],
+ ['Vitamina B12','1 comprimido ao dia'],
+ ['Ômega 3','3 cápsulas ao dia']]}
+];
+const KEY='mpa_v3';
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const weekKey=()=>{const x=new Date();x.setDate(x.getDate()-((x.getDay()+6)%7));return ymd(x)};
+const $=s=>document.querySelector(s);
+
+let S;
+function load(){
+  try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
+  if(!S||typeof S!=='object')S={};
+  S.times=S.times||{};S.checks=S.checks||{};S.notified=S.notified||{};
+  S.cafeOn=S.cafeOn!==false;
+  MEALS.forEach(m=>{if(m.def&&!S.times[m.id])S.times[m.id]=m.def});
+  rollover();
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function rollover(){
+  const t=ymd(new Date());
+  if(S.date!==t){S.date=t;S.checks={};S.notified={};}
+  const w=weekKey();
+  if(S.week!==w){S.week=w;S.free=false;}
+  save();
+}
+const active=m=>m.id!=='cafe'||S.cafeOn;
+const isDone=m=>{
+  const ck=m.it.map((x,i)=>[x[2],!!S.checks[m.id+i]]);
+  const o=ck.filter(c=>c[0]),r=ck.filter(c=>!c[0]);
+  return r.every(c=>c[1])&&(!o.length||o.some(c=>c[1]));
+};
+const counted=m=>!m.sup&&active(m);
+
+function render(){
+  $('#meals').innerHTML=MEALS.map(m=>{
+    const on=active(m),done=on&&isDone(m);
+    return `<div class="card ${done?'done':''} ${on?'':'off'}">
+      <div class="row"><h2>${m.ic} ${m.nome}${done?' ✅':''}</h2>
+      ${m.sw?`<label class="sw"><input type="checkbox" data-sw ${S.cafeOn?'checked':''}><u></u></label>`:''}</div>
+      ${m.sup?'':`<div class="row" style="margin:8px 0 4px"><span class="small">Horário</span>
+      <input type="time" data-time="${m.id}" value="${S.times[m.id]}"></div>`}
+      ${m.sw&&!S.cafeOn?'<div class="small">Desativado (jejum intermitente)</div>':''}
+      ${on&&m.it.some(x=>x[2])?'<div class="small">Escolha uma opção:</div>':''}
+      ${on?m.it.map((x,i)=>`<label class="item ${S.checks[m.id+i]?'c':''}"><input type="checkbox" data-chk="${m.id+i}" ${S.checks[m.id+i]?'checked':''}><span><b>${x[0]}:</b> ${x[1]}</span></label>`).join(''):''}
+    </div>`;
+  }).join('');
+  const act=MEALS.filter(counted),n=act.filter(isDone).length;
+  $('#barFill').style.width=(act.length?n/act.length*100:0)+'%';
+  $('#progTxt').textContent=n+'/'+act.length+' refeições';
+  $('#freeChk').checked=!!S.free;
+  $('#freeTxt').textContent=S.free?'Refeição livre desta semana já usada ✔':'Usei minha refeição livre desta semana';
+}
+
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.dataset.chk){S.checks[t.dataset.chk]=t.checked}
+  else if(t.dataset.time){S.times[t.dataset.time]=t.value||S.times[t.dataset.time];delete S.notified[t.dataset.time]}
+  else if(t.hasAttribute('data-sw')){S.cafeOn=t.checked}
+  else if(t.id==='freeChk'){S.free=t.checked}
+  else return;
+  save();render();tick();
+});
+$('#btnReset').onclick=()=>{
+  if(confirm('Resetar os checklists de hoje?')){S.checks={};S.notified={};save();render();tick()}
+};
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button,.tab').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on');$('#tab-'+b.dataset.tab).classList.add('on');scrollTo(0,0);
+});
+
+/* ===== Áudio ===== */
+let AC;
+function unlockAudio(){
+  try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}
+}
+function beep(){
+  unlockAudio();if(!AC)return;
+  [0,.35,.7].forEach(d=>{
+    const o=AC.createOscillator(),g=AC.createGain();
+    o.type='sine';o.frequency.value=880;o.connect(g);g.connect(AC.destination);
+    const t=AC.currentTime+d;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.4,t+.02);g.gain.linearRampToValueAtTime(0,t+.28);
+    o.start(t);o.stop(t+.3);
+  });
+}
+document.addEventListener('click',unlockAudio,{once:true});
+
+/* ===== Notificações ===== */
+function updNotifBtn(){
+  const b=$('#btnNotif');
+  if(!('Notification' in window)){b.textContent='🔕 Sem suporte';b.disabled=true;return}
+  if(Notification.permission==='granted'){b.textContent='🔔 Notificações ativas';b.className='btn on'}
+  else if(Notification.permission==='denied'){b.textContent='🔕 Bloqueadas no navegador'}
+}
+$('#btnNotif').onclick=async()=>{
+  unlockAudio();
+  if(!('Notification' in window))return;
+  const p=await Notification.requestPermission();
+  updNotifBtn();
+  if(p==='granted'){beep();notify('Meu Plano Alimentar','Notificações ativadas! 🎉')}
+};
+async function notify(title,body){
+  if(!('Notification' in window)||Notification.permission!=='granted')return;
+  try{
+    const reg=await navigator.serviceWorker.ready;
+    reg.showNotification(title,{body,tag:'refeicao',renotify:true,vibrate:[200,100,200,100,200],icon:document.querySelector('link[rel=icon]').href});
+  }catch(e){try{new Notification(title,{body})}catch(_){}}
+}
+function toast(msg){
+  const t=$('#toast');t.textContent=msg;t.style.display='block';
+  setTimeout(()=>t.style.display='none',8000);t.onclick=()=>t.style.display='none';
+}
+
+/* ===== Relógio, alarme e contagem regressiva ===== */
+const toMin=s=>{const [h,m]=s.split(':').map(Number);return h*60+m};
+function tick(){
+  const now=new Date();
+  if(S.date!==ymd(now)){rollover();render()}
+  const nowSec=now.getHours()*3600+now.getMinutes()*60+now.getSeconds();
+  const nowMin=Math.floor(nowSec/60);
+  let best=null,bestDiff=Infinity;
+  MEALS.filter(m=>active(m)&&!m.sup).forEach(m=>{
+    const mm=toMin(S.times[m.id]);
+    if(nowMin>=mm&&nowMin-mm<2&&S.notified[m.id]!==S.date){
+      S.notified[m.id]=S.date;save();
+      beep();if(navigator.vibrate)navigator.vibrate([300,150,300]);
+      toast('⏰ Hora do '+m.nome+'!');
+      notify('⏰ '+m.nome,'Está na hora da refeição ('+S.times[m.id]+').');
+    }
+    let diff=mm*60-nowSec;if(diff<=0)diff+=86400;
+    if(diff<bestDiff){bestDiff=diff;best=m}
+  });
+  if(best){
+    $('#nextLbl').textContent='Próxima: '+best.ic+' '+best.nome+' às '+S.times[best.id];
+    $('#nextTime').textContent=pad(Math.floor(bestDiff/3600))+':'+pad(Math.floor(bestDiff%3600/60))+':'+pad(bestDiff%60);
+  }else{$('#nextLbl').textContent='Nenhuma refeição ativa';$('#nextTime').textContent='--:--:--'}
+}
+
+load();render();updNotifBtn();tick();
+setInterval(tick,1000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
+</body>
+</html>
